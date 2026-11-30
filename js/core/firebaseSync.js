@@ -147,9 +147,12 @@ const BUILTIN_FIREBASE_CONFIG = {
 let firebaseAuthInstance = null;
 let currentFirebaseUser = null;
 let privateDataRef = null;
+let privateDataHandler = null;
 let publicStockRef = null;
+let publicStockHandler = null;
 let publicStockItems = [];
 let isCloudHydrated = false;
+let lastAppliedPrivateUpdatedAt = 0;
 let cloudBaselineCounts = {
   documents: 0,
   customers: 0,
@@ -171,26 +174,49 @@ function buildPublicStockPayloadList() {
 
 function detachPrivateDataListener() {
   isCloudHydrated = false;
+  lastAppliedPrivateUpdatedAt = 0;
   if (privateDataRef) {
-    try { privateDataRef.off(); } catch (e) {}
+    try {
+      if (privateDataHandler) {
+        privateDataRef.off("value", privateDataHandler);
+      } else {
+        privateDataRef.off();
+      }
+    } catch (e) {}
     privateDataRef = null;
+    privateDataHandler = null;
+  }
+}
+
+function detachPublicStockListener() {
+  if (publicStockRef) {
+    try {
+      if (publicStockHandler) {
+        publicStockRef.off("value", publicStockHandler);
+      } else {
+        publicStockRef.off();
+      }
+    } catch (e) {}
+    publicStockRef = null;
+    publicStockHandler = null;
   }
 }
 
 function attachPublicStockListener() {
   if (!firebaseDbInstance) return;
-  if (publicStockRef) {
-    try { publicStockRef.off(); } catch (e) {}
+  // 僅在唯讀庫存看板模式 (?view=stock) 下啟用 /public_stock 即時監聽，避免一般後台重複下載相同庫存資料
+  if (!isPublicStockViewMode()) {
+    detachPublicStockListener();
+    return;
   }
+  if (publicStockRef && publicStockHandler) {
+    return; // 已掛載監聽器，避免重複訂閱
+  }
+  detachPublicStockListener();
   publicStockRef = firebaseDbInstance.ref("public_stock");
-  publicStockRef.on("value", (snapshot) => {
+  publicStockHandler = (snapshot) => {
     const val = snapshot.val();
-    if (val && Array.isArray(val.items || toSafeArray(val.items))) {
-      publicStockItems = toSafeArray(val.items);
-      try {
-        localStorage.setItem("fxg_public_stock", JSON.stringify(publicStockItems));
-      } catch (e) {}
-    } else if (val && val.items) {
+    if (val && val.items) {
       publicStockItems = toSafeArray(val.items);
       try {
         localStorage.setItem("fxg_public_stock", JSON.stringify(publicStockItems));
@@ -201,7 +227,8 @@ function attachPublicStockListener() {
     if (isPublicStockViewMode() || (document.getElementById("publicStockView") && !document.getElementById("publicStockView").classList.contains("hidden"))) {
       renderPublicStockDashboard();
     }
-  }, (error) => {
+  };
+  publicStockRef.on("value", publicStockHandler, (error) => {
     console.error("Public stock read error:", error);
     const statusEl = document.getElementById("publicStockSyncStatus");
     if (statusEl) statusEl.textContent = "離線 / 權限受限";
@@ -261,6 +288,9 @@ function applyCloudPrivateDataToLocal(cloudData) {
       inventoryTx: inventoryTransactions.length,
       prices: currentPriceList.length
     };
+    if (cloudData.updatedAt) {
+      lastAppliedPrivateUpdatedAt = Number(cloudData.updatedAt) || Date.now();
+    }
     isCloudHydrated = true;
 
     const timeStr = cloudData.updatedAtStr || new Date().toLocaleTimeString("zh-TW");
@@ -276,9 +306,13 @@ function applyCloudPrivateDataToLocal(cloudData) {
 
 function attachPrivateDataListener() {
   if (!firebaseDbInstance || !currentFirebaseUser) return;
+  // 若已掛載相同路徑監聽器且狀態正常，直接沿用，避免重複註冊造成雙倍下載流量
+  if (privateDataRef && privateDataHandler) {
+    return;
+  }
   detachPrivateDataListener();
   privateDataRef = firebaseDbInstance.ref("private_data");
-  privateDataRef.on("value", (snapshot) => {
+  privateDataHandler = (snapshot) => {
     const cloudData = snapshot.val();
     if (!cloudData) {
       // Attempt one-time migration from legacy node if it exists, otherwise upload local state
@@ -303,7 +337,12 @@ function attachPrivateDataListener() {
       return;
     }
 
-    if (cloudData.deviceId === getLocalDeviceId() && (Date.now() - (cloudData.updatedAt || 0) < 3000)) {
+    // 1. 略過本機剛寫入的回音快照（包含 updatedAt 相同或本機短時間內寫入）
+    if (cloudData.updatedAt && Number(cloudData.updatedAt) === lastAppliedPrivateUpdatedAt) {
+      return;
+    }
+    if (cloudData.deviceId === getLocalDeviceId() && (Date.now() - (cloudData.updatedAt || 0) < 10000)) {
+      lastAppliedPrivateUpdatedAt = Number(cloudData.updatedAt) || lastAppliedPrivateUpdatedAt;
       const timeStr = cloudData.updatedAtStr || new Date().toLocaleTimeString("zh-TW");
       const lastTimeEl = document.getElementById("syncLastTime");
       if (lastTimeEl) lastTimeEl.textContent = "資料最後異動：" + timeStr;
@@ -313,7 +352,8 @@ function attachPrivateDataListener() {
 
     applyCloudPrivateDataToLocal(cloudData);
     showToast("🔄 已自動同步來自手機/其他電腦的最新資料！");
-  }, (error) => {
+  };
+  privateDataRef.on("value", privateDataHandler, (error) => {
     console.error("Firebase private read error:", error);
     if (error.message && error.message.toLowerCase().includes("permission_denied")) {
       updateCloudUI("error", "存取被拒：請確認 Firebase 安全規則與管理者 UID 權限");
@@ -412,7 +452,7 @@ function queueCloudSync() {
   clearTimeout(syncDebounceTimer);
   syncDebounceTimer = setTimeout(() => {
     pushLocalDataToCloud(false);
-  }, 500);
+  }, 1200);
 }
 
 function checkCloudOverwriteSafety(isExplicitClearAction = false) {
@@ -537,6 +577,7 @@ function pushLocalDataToCloud(showNotification = true, forceOverwrite = false) {
         inventoryTx: toSafeArray(inventoryTransactions).length,
         prices: toSafeArray(currentPriceList).length
       };
+      lastAppliedPrivateUpdatedAt = now;
       isCloudHydrated = true;
       const timeStr = new Date().toLocaleTimeString("zh-TW");
       const lastTimeEl = document.getElementById("syncLastTime");
@@ -835,7 +876,10 @@ const finalEmail = emailInput.includes('@') ? emailInput : emailInput + '@fxg.co
     if (notice) notice.classList.add("hidden");
 
     checkAuth();
-    attachPrivateDataListener();
+    // 監聽器由 initFirebaseSync() 的 onAuthStateChanged 統一單一掛載，避免登入瞬間重複訂閱
+    if (!privateDataRef) {
+      attachPrivateDataListener();
+    }
     if (typeof restartInactivityTimer === "function") {
       restartInactivityTimer();
     }
