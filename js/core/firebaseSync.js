@@ -175,6 +175,10 @@ function buildPublicStockPayloadList() {
 function detachPrivateDataListener() {
   isCloudHydrated = false;
   lastAppliedPrivateUpdatedAt = 0;
+  if (syncDebounceTimer) {
+    clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = null;
+  }
   if (privateDataRef) {
     try {
       if (privateDataHandler) {
@@ -280,6 +284,9 @@ function applyCloudPrivateDataToLocal(cloudData) {
     renderQuickTags();
     renderHistoryTable();
     renderInventoryDashboard();
+    if (typeof populateStatCustomerDropdown === "function") {
+      populateStatCustomerDropdown();
+    }
 
     // 更新雲端基準筆數與初始化完成旗標
     cloudBaselineCounts = {
@@ -337,11 +344,11 @@ function attachPrivateDataListener() {
       return;
     }
 
-    // 1. 略過本機剛寫入的回音快照（包含 updatedAt 相同或本機短時間內寫入）
-    if (cloudData.updatedAt && Number(cloudData.updatedAt) === lastAppliedPrivateUpdatedAt) {
+    // 1. 略過本機剛寫入的回音快照（僅限已完成首次雲端載入後，避免同裝置 10 秒內重整／重登被鎖死）
+    if (isCloudHydrated && cloudData.updatedAt && Number(cloudData.updatedAt) === lastAppliedPrivateUpdatedAt) {
       return;
     }
-    if (cloudData.deviceId === getLocalDeviceId() && (Date.now() - (cloudData.updatedAt || 0) < 10000)) {
+    if (isCloudHydrated && cloudData.deviceId === getLocalDeviceId() && (Date.now() - (cloudData.updatedAt || 0) < 10000)) {
       lastAppliedPrivateUpdatedAt = Number(cloudData.updatedAt) || lastAppliedPrivateUpdatedAt;
       const timeStr = cloudData.updatedAtStr || new Date().toLocaleTimeString("zh-TW");
       const lastTimeEl = document.getElementById("syncLastTime");
@@ -350,8 +357,13 @@ function attachPrivateDataListener() {
       return;
     }
 
+    const wasHydratedBefore = isCloudHydrated;
     applyCloudPrivateDataToLocal(cloudData);
-    showToast("🔄 已自動同步來自手機/其他電腦的最新資料！");
+    if (wasHydratedBefore) {
+      showToast("🔄 已自動同步來自手機/其他電腦的最新資料！");
+    } else if (cloudData.deviceId && cloudData.deviceId !== getLocalDeviceId()) {
+      showToast("🔄 已載入來自手機/其他電腦的最新雲端資料！");
+    }
   };
   privateDataRef.on("value", privateDataHandler, (error) => {
     console.error("Firebase private read error:", error);

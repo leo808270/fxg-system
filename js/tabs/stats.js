@@ -7,6 +7,7 @@
 // --- 各店家個別出貨數量統計模組 (Shipment Statistics By Customer & Date Range) ---
 // =========================================================================
 let currentStatView = 'customer'; // 'customer' or 'product'
+let isShipmentStatsEventsBound = false;
 
 function initShipmentStats() {
   // 1. Setup default date range (Default: This Month)
@@ -21,11 +22,15 @@ function initShipmentStats() {
   const startInput = document.getElementById("statStartDate");
   const endInput = document.getElementById("statEndDate");
 
-  if (startInput && !startInput.value) startInput.value = firstDayOfMonth;
-  if (endInput && !endInput.value) endInput.value = todayStr;
+  if (startInput) startInput.value = firstDayOfMonth;
+  if (endInput) endInput.value = todayStr;
 
   // 2. Populate Customer Dropdown
   populateStatCustomerDropdown();
+
+  // Prevent duplicate event listeners if user logs out and logs back in without page reload
+  if (isShipmentStatsEventsBound) return;
+  isShipmentStatsEventsBound = true;
 
   // 3. Attach filter event listeners
   if (startInput) startInput.addEventListener("change", () => renderShipmentStats());
@@ -196,7 +201,7 @@ function calculateShipmentStats() {
 
   // Process saved documents
   savedDocuments.forEach(doc => {
-    const docDate = doc.date || (doc.createdAt ? doc.createdAt.split('T')[0] : '');
+    const docDate = doc.date || (doc.createdAt ? (typeof getLocalDateString === 'function' ? getLocalDateString(doc.createdAt) : doc.createdAt.split('T')[0]) : '');
     if (start && docDate && docDate < start) return;
     if (end && docDate && docDate > end) return;
 
@@ -284,7 +289,7 @@ function calculateShipmentStats() {
     if (tx.type !== 'out') return;
     if (tx.docId && docIdsInSaved.has(tx.docId)) return; // already counted in savedDocuments
 
-    const txDate = tx.date || (tx.createdAt ? tx.createdAt.split('T')[0] : '');
+    const txDate = tx.date || (tx.createdAt ? (typeof getLocalDateString === 'function' ? getLocalDateString(tx.createdAt) : tx.createdAt.split('T')[0]) : '');
     if (start && txDate && txDate < start) return;
     if (end && txDate && txDate > end) return;
 
@@ -302,6 +307,7 @@ function calculateShipmentStats() {
     const unitPrice = priceItem ? priceItem.price : 0;
     const itSub = Math.round(itQty * unitPrice);
 
+    totalOrdersCount++;
     totalItemsCount += itQty;
     totalRevenue += itSub;
 

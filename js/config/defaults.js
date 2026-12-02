@@ -68,7 +68,7 @@ const DEFAULT_PRICE_LIST = [
   { name: "白蛋餅皮", price: 65, code: "943", spec: "30片" },
   { name: "風味瑪琪琳(奶油)", price: 480, code: "942", spec: "2.6公斤" },
   { name: "安美培根", price: 220, code: "941", spec: "1公斤" },
-  { name: "特調番茄醬", price: 320, code: "940", spec: "" }
+  { name: "特調番茄醬瓶", price: 320, code: "940", spec: "" }
 ];
 
 const DEFAULT_QUICK_TAG_NAMES = [
