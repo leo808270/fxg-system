@@ -1,4 +1,4 @@
-name: 程式碼語法與資安防呆檢查
+name: Syntax & Security Check
 
 on:
   push:
@@ -10,22 +10,95 @@ jobs:
   syntax-and-security-check:
     runs-on: ubuntu-latest
     steps:
-      - name: 檢出程式碼
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: 檢查 JavaScript 語法正確性
-        run: |
-          node --check js/config/defaults.js
-          node --check js/core/firebaseSync.js
-          node --check js/tabs/stats.js
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
 
-      - name: 檢查是否誤含私密金鑰或備份資料檔
+      - name: Check all JavaScript files & inline HTML script syntax
         run: |
-          if ls fxg_private_data_*.json 1> /dev/null 2>&1; then
-            echo "❌ 錯誤：偵測到資料庫備份 JSON 檔，禁止上傳至 GitHub！"
+          set -e
+          echo "Checking all JS files under js/..."
+          while IFS= read -r -d '' file; do
+            echo "  node --check $file"
+            node --check "$file"
+          done < <(find js -type f -name '*.js' -print0)
+
+          echo "Checking inline <script> block in index.html..."
+          node -e '
+            const fs = require("fs");
+            const os = require("os");
+            const path = require("path");
+            const { execFileSync } = require("child_process");
+            const html = fs.readFileSync("index.html", "utf8");
+            const matches = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+            if (matches.length === 0) {
+              console.error("No inline <script> found in index.html");
+              process.exit(1);
+            }
+            matches.forEach((m, idx) => {
+              const tmp = path.join(os.tmpdir(), `index_inline_${idx}.js`);
+              try {
+                fs.writeFileSync(tmp, m[1], "utf8");
+                execFileSync("node", ["--check", tmp], { stdio: "inherit" });
+              } finally {
+                if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+              }
+            });
+            console.log(`Inline script syntax OK (${matches.length} block(s))`);
+          '
+
+      - name: Scan for backup files & secret credentials
+        run: |
+          set -e
+          if find . -maxdepth 3 \( -name 'fxg_private_data_*.json' -o -name 'serviceAccount*.json' -o -name '*.pem' -o -name '*.key' -o -name '.env' \) | grep -q .; then
+            echo "❌ 偵測到禁止提交的備份檔或金鑰檔案！"
+            find . -maxdepth 3 \( -name 'fxg_private_data_*.json' -o -name 'serviceAccount*.json' -o -name '*.pem' -o -name '*.key' -o -name '.env' \)
             exit 1
           fi
+
           if grep -rnE "BEGIN PRIVATE KEY|service_account|firebase-admin" index.html js/ css/; then
-            echo "❌ 錯誤：偵測到高風險私密憑證字串！"
+            echo "❌ 偵測到高風險機密字串（PRIVATE KEY / service_account / firebase-admin）！"
             exit 1
           fi
+          echo "✅ 備份檔與機密憑證掃描通過"
+
+      - name: Scan for hardcoded PII (phone numbers) & defaults.js privacy guard
+        run: |
+          set -e
+          echo "Checking for Taiwan mobile phone numbers in frontend files..."
+          # Ignore generic placeholder demo hint (例如：0912-345-678)
+          PHONE_HITS=$(grep -rnE "(^|[^0-9])09[0-9]{2}-?[0-9]{3}-?[0-9]{3}([^0-9]|$)" index.html js/ css/ | grep -v 'placeholder="例如：0912-345-678"' || true)
+          if [ -n "$PHONE_HITS" ]; then
+            echo "❌ 偵測到前端程式碼含有手機號碼（請移至 Firebase /private_data，勿寫死在前端）："
+            echo "$PHONE_HITS"
+            exit 1
+          fi
+
+          echo "Verifying js/config/defaults.js contains no hardcoded prices, customers, or PII..."
+          node -e '
+            const fs = require("fs");
+            const code = fs.readFileSync("js/config/defaults.js", "utf8");
+            const cfg = new Function(code + "\nreturn { DEFAULT_PRICE_LIST, DEFAULT_QUICK_TAG_NAMES, DEFAULT_CUSTOMER_LIST, DEFAULT_STORE_CONFIG };")();
+            const errors = [];
+            if (!Array.isArray(cfg.DEFAULT_PRICE_LIST) || cfg.DEFAULT_PRICE_LIST.length > 0) {
+              errors.push("DEFAULT_PRICE_LIST 必須保持為空陣列 []（批發價由雲端載入）");
+            }
+            if (!Array.isArray(cfg.DEFAULT_CUSTOMER_LIST) || cfg.DEFAULT_CUSTOMER_LIST.length > 0) {
+              errors.push("DEFAULT_CUSTOMER_LIST 必須保持為空陣列 []（客戶名單由雲端載入）");
+            }
+            const s = cfg.DEFAULT_STORE_CONFIG || {};
+            ["taxId", "address", "contact1Name", "contact1Phone", "contact2Name", "contact2Phone"].forEach(k => {
+              if (s[k] && String(s[k]).trim() !== "") {
+                errors.push(`DEFAULT_STORE_CONFIG.${k} 不可寫死真實資料（請留空由雲端載入）`);
+              }
+            });
+            if (errors.length > 0) {
+              console.error("❌ defaults.js 隱私防呆檢查未通過：\n - " + errors.join("\n - "));
+              process.exit(1);
+            }
+            console.log("✅ defaults.js 隱私與敏感資料抽離檢查通過");
+          '
