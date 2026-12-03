@@ -717,6 +717,12 @@ function clearSensitiveBusinessCache() {
   inventoryTransactions = [];
   currentPriceList = [];
   quickTagNames = [];
+  if (typeof DEFAULT_STORE_CONFIG !== "undefined") {
+    storeConfig = { ...DEFAULT_STORE_CONFIG };
+  }
+  if (typeof applyStoreConfigToUI === "function") {
+    try { applyStoreConfigToUI(); } catch (e) {}
+  }
   isAppDataInitialized = false;
 }
 
