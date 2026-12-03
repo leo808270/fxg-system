@@ -809,80 +809,56 @@ function fillSampleShipmentData() {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
 
+  const pickProduct = (idx, fallbackName, fallbackPrice) => {
+    const p = (Array.isArray(currentPriceList) && currentPriceList[idx]) ? currentPriceList[idx] : null;
+    return {
+      name: p && p.name ? p.name : fallbackName,
+      price: p && !isNaN(parseFloat(p.price)) ? parseFloat(p.price) : fallbackPrice
+    };
+  };
+  const pickCustomer = (idx, fallbackName) => {
+    const c = (Array.isArray(currentCustomerList) && currentCustomerList[idx]) ? currentCustomerList[idx] : null;
+    return (c && c.name) ? c.name : fallbackName;
+  };
+
+  const p0 = pickProduct(0, "示範商品 A", 100);
+  const p1 = pickProduct(1, "示範商品 B", 150);
+  const p2 = pickProduct(2, "示範商品 C", 200);
+  const p3 = pickProduct(3, "示範商品 D", 80);
+
+  const makeDoc = (suffix, cust, dayStr, remark, rows) => {
+    const items = rows.map(r => ({
+      name: r.prod.name,
+      qty: r.qty,
+      price: r.prod.price,
+      subtotal: Math.round(r.qty * r.prod.price)
+    }));
+    const total = items.reduce((acc, it) => acc + it.subtotal, 0);
+    return {
+      id: "Q" + Date.now() + suffix,
+      type: "quote",
+      customer: cust,
+      date: `${y}-${m}-${dayStr}`,
+      remark,
+      items,
+      total,
+      createdAt: new Date().toISOString()
+    };
+  };
+
   const sampleShipments = [
-    {
-      id: "Q" + Date.now() + "1",
-      type: "quote",
-      customer: "早安美而美（安平店）",
-      date: `${y}-${m}-05`,
-      remark: "早晨配送",
-      items: [
-        { name: "里肌肉-正常", qty: 20, price: 300, subtotal: 6000 },
-        { name: "蛋餅皮", qty: 15, price: 65, subtotal: 975 },
-        { name: "炸豬排", qty: 10, price: 200, subtotal: 2000 },
-        { name: "麥香紅茶", qty: 3, price: 620, subtotal: 1860 }
-      ],
-      total: 10835,
-      createdAt: new Date().toISOString()
-    },
-    {
-      id: "Q" + Date.now() + "2",
-      type: "quote",
-      customer: "弘爺漢堡（健康店）",
-      date: `${y}-${m}-12`,
-      remark: "週三進貨",
-      items: [
-        { name: "漢堡肉", qty: 25, price: 200, subtotal: 5000 },
-        { name: "蛋餅皮", qty: 20, price: 65, subtotal: 1300 },
-        { name: "里肌肉-正常", qty: 15, price: 300, subtotal: 4500 },
-        { name: "沙拉", qty: 5, price: 220, subtotal: 1100 }
-      ],
-      total: 11900,
-      createdAt: new Date().toISOString()
-    },
-    {
-      id: "Q" + Date.now() + "3",
-      type: "quote",
-      customer: "美芝城早午餐（永華店）",
-      date: `${y}-${m}-18`,
-      remark: "常態補貨",
-      items: [
-        { name: "里肌肉-正常", qty: 30, price: 300, subtotal: 9000 },
-        { name: "炸豬排", qty: 15, price: 200, subtotal: 3000 },
-        { name: "蛋餅皮", qty: 10, price: 65, subtotal: 650 },
-        { name: "錫蘭紅茶", qty: 2, price: 950, subtotal: 1900 }
-      ],
-      total: 14550,
-      createdAt: new Date().toISOString()
-    },
-    {
-      id: "Q" + Date.now() + "4",
-      type: "quote",
-      customer: "早安美而美（安平店）",
-      date: `${y}-${m}-22`,
-      remark: "週五加量出貨",
-      items: [
-        { name: "里肌肉-正常", qty: 25, price: 300, subtotal: 7500 },
-        { name: "漢堡肉", qty: 15, price: 200, subtotal: 3000 },
-        { name: "花枝蝦排", qty: 10, price: 170, subtotal: 1700 }
-      ],
-      total: 12200,
-      createdAt: new Date().toISOString()
-    },
-    {
-      id: "Q" + Date.now() + "5",
-      type: "quote",
-      customer: "轉角早餐",
-      date: `${y}-${m}-25`,
-      remark: "月底結算",
-      items: [
-        { name: "沙拉", qty: 4, price: 220, subtotal: 880 },
-        { name: "麥香紅茶", qty: 2, price: 620, subtotal: 1240 },
-        { name: "蛋餅皮", qty: 8, price: 65, subtotal: 520 }
-      ],
-      total: 2640,
-      createdAt: new Date().toISOString()
-    }
+    makeDoc("1", pickCustomer(0, "示範店家 A"), "05", "早晨配送（示範）", [
+      { prod: p0, qty: 10 },
+      { prod: p1, qty: 5 }
+    ]),
+    makeDoc("2", pickCustomer(1, "示範店家 B"), "12", "例行補貨（示範）", [
+      { prod: p1, qty: 8 },
+      { prod: p2, qty: 4 }
+    ]),
+    makeDoc("3", pickCustomer(2, "示範店家 C"), "18", "常態進貨（示範）", [
+      { prod: p0, qty: 6 },
+      { prod: p3, qty: 12 }
+    ])
   ];
 
   sampleShipments.forEach(s => savedDocuments.unshift(s));
@@ -893,5 +869,5 @@ function fillSampleShipmentData() {
 
   renderHistoryTable();
   renderShipmentStats();
-  showToast("✨ 已成功加入 5 筆示範店家出貨單據！");
+  showToast("✨ 已成功加入 3 筆示範出貨單據！");
 }

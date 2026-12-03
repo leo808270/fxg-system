@@ -174,7 +174,7 @@
 
       <!-- Security Footer Note (No password leakage) -->
       <div class="pt-2 text-center text-[11px] text-slate-400 border-t border-slate-100">
-        芳喜蓁站手工坊內部授權使用 ｜ 統編：40713530
+        芳喜蓁站手工坊 內部授權管理系統
       </div>
 
     </div>
@@ -298,7 +298,7 @@
 
     <!-- Public Footer -->
     <footer class="py-4 text-center text-xs text-slate-400 border-t border-slate-200 bg-white">
-      芳喜蓁站手工坊 ｜ 統一編號：40713530 ｜ 台南市安平區安平路446巷27弄23號1樓 ｜ 庫存資料即時同步
+      芳喜蓁站手工坊 ｜ 即時庫存查詢看板 ｜ 庫存資料即時同步
     </footer>
   </div>
 
@@ -378,7 +378,7 @@
               <span class="truncate">芳喜蓁站手工坊</span>
               <span class="text-[10px] sm:text-xs bg-amber-600/90 px-1.5 py-0.5 rounded font-normal text-amber-100 flex-shrink-0">單據系統</span>
             </h1>
-            <p class="text-[11px] text-amber-200 truncate hidden sm:block">統編: 40713530 ｜ 專業估價單・庫存統計・價目管理</p>
+            <p class="text-[11px] text-amber-200 truncate hidden sm:block">統編: <span class="store-tax-text">--</span> ｜ 專業估價單・庫存統計・價目管理</p>
           </div>
         </div>
 
@@ -520,15 +520,15 @@
                     芳喜蓁站手工坊
                   </h2>
                   <span class="text-xs sm:text-sm font-semibold tracking-wide">
-                    統一編號：<span class="store-tax-text">40713530</span>
+                    統一編號：<span class="store-tax-text"></span>
                   </span>
                   <span class="text-xs border border-black px-1.5 py-0.2 rounded font-bold bg-slate-50">第一聯：存根聯</span>
                 </div>
                 <div class="text-xs font-medium space-y-0.5 header-info-text">
-                  <p>地址：<span class="store-address-text">台南市安平區安平路446巷27弄23號1樓</span></p>
+                  <p>地址：<span class="store-address-text"></span></p>
                   <div class="flex flex-wrap gap-x-5 gap-y-0.5 pt-0.5">
-                    <span>姓名：<span class="store-contact1-name">許芳瑜</span>　電話：<span class="store-contact1-phone">0931-310-660</span></span>
-                    <span>姓名：<span class="store-contact2-name">許銥庭</span>　電話：<span class="store-contact2-phone">0989-730-103</span></span>
+                    <span>姓名：<span class="store-contact1-name"></span>　電話：<span class="store-contact1-phone"></span></span>
+                    <span>姓名：<span class="store-contact2-name"></span>　電話：<span class="store-contact2-phone"></span></span>
                   </div>
                 </div>
               </div>
@@ -630,15 +630,15 @@
                       芳喜蓁站手工坊
                     </h2>
                     <span class="text-xs sm:text-sm font-semibold tracking-wide">
-                      統一編號：<span class="store-tax-text">40713530</span>
+                      統一編號：<span class="store-tax-text"></span>
                     </span>
                     <span class="text-xs border border-black px-1.5 py-0.2 rounded font-bold bg-slate-50">第二聯：客戶收執聯</span>
                   </div>
                   <div class="text-xs font-medium space-y-0.5 header-info-text">
-                    <p>地址：<span class="store-address-text">台南市安平區安平路446巷27弄23號1樓</span></p>
+                    <p>地址：<span class="store-address-text"></span></p>
                     <div class="flex flex-wrap gap-x-5 gap-y-0.5 pt-0.5">
-                      <span>姓名：<span class="store-contact1-name">許芳瑜</span>　電話：<span class="store-contact1-phone">0931-310-660</span></span>
-                      <span>姓名：<span class="store-contact2-name">許銥庭</span>　電話：<span class="store-contact2-phone">0989-730-103</span></span>
+                      <span>姓名：<span class="store-contact1-name"></span>　電話：<span class="store-contact1-phone"></span></span>
+                      <span>姓名：<span class="store-contact2-name"></span>　電話：<span class="store-contact2-phone"></span></span>
                     </div>
                   </div>
                 </div>
@@ -2050,7 +2050,7 @@ const firebaseConfig = {
   </div>
 
   <footer class="no-print bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
-    <p>芳喜蓁站手工坊 估價單與庫存管理系統 ｜ 統一編號：40713530 ｜ 台南市安平區安平路446巷27弄23號1樓</p>
+    <p><span class="store-name-text">芳喜蓁站手工坊</span> 估價單與庫存管理系統 ｜ 統一編號：<span class="store-tax-text">--</span> ｜ <span class="store-address-text"></span></p>
   </footer>
 
   <!-- 預設商品價目表、常用標籤、預設客戶與店家資料 -->
@@ -2148,54 +2148,8 @@ const firebaseConfig = {
         if (savedTx) {
           inventoryTransactions = JSON.parse(savedTx);
         } else {
-          // Seed realistic initial stock for all products in DEFAULT_PRICE_LIST
-          const today = getLocalDateString();
+          // Wait for Firebase /private_data cloud hydration instead of seeding fake local inventory
           inventoryTransactions = [];
-          
-          DEFAULT_PRICE_LIST.forEach((item, index) => {
-            // High demand items get 30-50, others get 15-25
-            let initialIn = 25;
-            let initialOut = 5;
-            if (["里肌肉", "炸豬排", "蛋餅皮", "漢堡肉", "花枝蝦排", "錫蘭紅茶", "沙拉"].includes(item.name)) {
-              initialIn = 50;
-              initialOut = 12;
-            } else if (["小鬆餅", "5808", "奶酥", "香蒜", "特調番茄醬"].includes(item.name)) {
-              initialIn = 30;
-              initialOut = 8;
-            } else if (index % 7 === 0) {
-              initialIn = 8;
-              initialOut = 5; // Low stock sample
-            }
-
-            // Inward record
-            inventoryTransactions.push({
-              id: "TX_INIT_IN_" + (index + 1),
-              type: "in",
-              itemName: item.name,
-              qty: initialIn,
-              delta: initialIn,
-              target: "原廠初始建庫 / 供應商",
-              remark: "系統初始盤點入庫",
-              date: today,
-              createdAt: new Date(Date.now() - 86400000 * 2).toISOString()
-            });
-
-            // Outward record
-            if (initialOut > 0) {
-              inventoryTransactions.push({
-                id: "TX_INIT_OUT_" + (index + 1),
-                type: "out",
-                itemName: item.name,
-                qty: initialOut,
-                delta: -initialOut,
-                target: "早安美而美 / 門市出貨",
-                remark: "本期日常訂單出貨",
-                date: today,
-                createdAt: new Date(Date.now() - 86400000).toISOString()
-              });
-            }
-          });
-          saveInventoryTransactions();
         }
       } catch (e) {
         inventoryTransactions = [];
@@ -3944,30 +3898,30 @@ const firebaseConfig = {
 
     // --- Sample Fillers ---
     function fillQuoteSample() {
-      setQuoteCustomerValue("早安美而美（安平店）");
-      document.getElementById("quoteRemark").value = "週五早上八點前送達，款項匯入指定安平分行帳戶";
+      const sampleCustomer = (Array.isArray(currentCustomerList) && currentCustomerList.length > 0 && currentCustomerList[0].name)
+        ? currentCustomerList[0].name
+        : "示範客戶（測試用）";
+      setQuoteCustomerValue(sampleCustomer);
+      document.getElementById("quoteRemark").value = "示範測試單據備註";
       
-      const sampleItems = [
-        { name: "里肌肉", qty: 3, price: 300 },
-        { name: "蛋餅皮", qty: 10, price: 65 },
-        { name: "漢堡肉", qty: 5, price: 200 },
-        { name: "特調番茄醬", qty: 4, price: 55 },
-        { name: "錫蘭紅茶", qty: 2, price: 950 },
-        { name: "奶精粉", qty: 5, price: 90 },
-        { name: "沙拉", qty: 2, price: 220 },
-        { name: "蘿蔔糕", qty: 6, price: 55 },
-        { name: "炸豬排", qty: 3, price: 200 },
-        { name: "香蒜", qty: 2, price: 100 },
-        { name: "小鬆餅", qty: 1, price: 330 },
-        { name: "5808", qty: 1, price: 410 }
-      ];
+      const sampleItems = (Array.isArray(currentPriceList) && currentPriceList.length > 0)
+        ? currentPriceList.slice(0, 6).map((item, idx) => ({
+            name: item.name,
+            qty: idx + 1,
+            price: item.price
+          }))
+        : [
+            { name: "示範商品 A", qty: 3, price: 100 },
+            { name: "示範商品 B", qty: 5, price: 150 },
+            { name: "示範商品 C", qty: 2, price: 200 }
+          ];
 
       for (let i = 1; i <= 30; i++) {
         const it = sampleItems[i - 1];
         if (it) {
-          setQuoteRowItem(i, it.name, it.qty, it.price);
+          setQuoteRowItem(i, it.name, it.qty, it.price, true);
         } else {
-          setQuoteRowItem(i, "", "", "");
+          setQuoteRowItem(i, "", "", "", true);
         }
       }
       calcQuoteTotals();
@@ -4289,7 +4243,7 @@ const firebaseConfig = {
             <div class="instruction">📱 手機相機掃描 立即查詢在庫數量</div>
             <div class="sub-desc">免輸入帳號密碼 ｜ 資料與雲端即時同步 ｜ 隨時掌握最新庫存</div>
             <div class="url-text">${fullUrl}</div>
-            <div class="footer-note">芳喜蓁站手工坊 ｜ 統一編號：40713530 ｜ 內部與合作夥伴專用</div>
+            <div class="footer-note">${escapeHtml(storeConfig.storeName || "芳喜蓁站手工坊")}${storeConfig.taxId ? " ｜ 統一編號：" + escapeHtml(storeConfig.taxId) : ""} ｜ 內部與合作夥伴專用</div>
           </div>
           <script>
             window.onload = function() {
@@ -4537,12 +4491,12 @@ const firebaseConfig = {
       const btnResetTags = document.getElementById("btnResetQuickTags");
       if (btnResetTags) {
         btnResetTags.addEventListener("click", () => {
-          quickTagNames = [...DEFAULT_QUICK_TAG_NAMES];
-          saveQuickTags();
-          renderQuickTags();
-          renderQuickTagModalContent();
-          renderPriceTable(document.getElementById("priceSearchInput") ? document.getElementById("priceSearchInput").value : "");
-          showToast("已回復為原廠預設常用標籤 (共 21 項)");
+          if (typeof pullCloudDataToLocal === "function" && currentFirebaseUser) {
+            pullCloudDataToLocal();
+            renderQuickTagModalContent();
+          } else {
+            showToast("為保護商業隱私，前端已移除寫死預設標籤，請先登入雲端同步還原", false);
+          }
         });
       }
 
@@ -4724,16 +4678,16 @@ const firebaseConfig = {
       if (btnCustReset) {
         btnCustReset.addEventListener("click", () => {
           showConfirmDialog(
-            "確定重設客戶名冊？",
-            "此操作將會將客戶資料庫回復為預設合作清單（共 5 家示範門市），自訂客戶將會被重設。",
+            "從雲端還原客戶名冊？",
+            "為保護客戶隱私，前端已移除寫死預設名單。此操作將改為從 Firebase 雲端重新載入最新保存的客戶名冊。",
             () => {
-              currentCustomerList = [...DEFAULT_CUSTOMER_LIST];
-              saveCustomerList();
-              renderCustomerDropdown();
-              renderCustomerTable();
-              showToast("已回復為預設合作客戶清單 (共 5 家)");
+              if (typeof pullCloudDataToLocal === "function" && currentFirebaseUser) {
+                pullCloudDataToLocal();
+              } else {
+                showToast("請先登入 Firebase 管理者帳號以從雲端還原客戶名冊", false);
+              }
             },
-            "確定重設客戶名冊"
+            "從雲端還原"
           );
         });
       }
@@ -4781,12 +4735,12 @@ const firebaseConfig = {
       const titleMain = storeConfig.storeName || "芳喜蓁站手工坊";
       const subTitle = isPrice ? "價目表" : "產品目錄";
 
-      const addr = storeConfig.address || "台南市安平區安平路446巷27弄23號1樓";
-      const c1Name = storeConfig.contact1Name || "許芳瑜";
-      const c1Phone = storeConfig.contact1Phone || "0931-310-660";
-      const c2Name = storeConfig.contact2Name || "許銥庭";
-      const c2Phone = storeConfig.contact2Phone || "0989-730-103";
-      const taxId = storeConfig.taxId || "40713530";
+      const addr = storeConfig.address || "";
+      const c1Name = storeConfig.contact1Name || "";
+      const c1Phone = storeConfig.contact1Phone || "";
+      const c2Name = storeConfig.contact2Name || "";
+      const c2Phone = storeConfig.contact2Phone || "";
+      const taxId = storeConfig.taxId || "";
 
       // Filter active items (Default: ALL shown)
       const allItems = [...currentPriceList];
@@ -5378,17 +5332,16 @@ const firebaseConfig = {
       if (btnPriceReset) {
         btnPriceReset.addEventListener("click", () => {
           showConfirmDialog(
-            "確定重設價目表？",
-            "此操作將會將價目庫回復為原廠預設清單（共 60 項商品），自訂的新品項與改價將會被覆蓋重設。",
+            "從雲端還原價目表？",
+            "為保護批發報價機密，前端已移除寫死預設價目表。此操作將改為從 Firebase 雲端重新載入最新保存的價目清單。",
             () => {
-              currentPriceList = [...DEFAULT_PRICE_LIST];
-              savePriceList();
-              renderPriceTable();
-              renderPriceDatalist();
-              renderQuickTags();
-              showToast("價目表已重設為原檔預設清單 (共 60 項)");
+              if (typeof pullCloudDataToLocal === "function" && currentFirebaseUser) {
+                pullCloudDataToLocal();
+              } else {
+                showToast("請先登入 Firebase 管理者帳號以從雲端還原價目表", false);
+              }
             },
-            "確定重設價目表"
+            "從雲端還原"
           );
         });
       }
@@ -5456,13 +5409,11 @@ const firebaseConfig = {
       });
 
       document.getElementById("btnSettingsReset").addEventListener("click", () => {
-        storeConfig = { ...DEFAULT_STORE_CONFIG };
-        try {
-          localStorage.setItem("fxg_store_config", JSON.stringify(storeConfig));
-          queueCloudSync();
-        } catch (err) {}
-        applyStoreConfigToUI();
-        showToast("店家資訊已恢復為原檔預設");
+        if (typeof pullCloudDataToLocal === "function" && currentFirebaseUser) {
+          pullCloudDataToLocal();
+        } else {
+          showToast("為保護聯絡人個資，前端已移除寫死預設店家資料，請先登入雲端同步還原", false);
+        }
       });
 
       // Auto update double layout on customer / date / remark inputs
